@@ -540,7 +540,33 @@ body.character-view .score-screen { display:none; }
         padding-left: 9px;
         padding-right: 9px;
     }
+.boss-select{
+    margin-top:8px;
+}
 
+.boss-select select{
+
+    width:100%;
+
+    background:#0c1319;
+
+    color:#fff;
+
+    border:1px solid #536975;
+
+    padding:8px;
+
+    font-size:14px;
+
+    outline:none;
+
+}
+
+.boss-select select:focus{
+
+    border-color:var(--accent);
+
+}
     .boss-card {
         border-left-width: 5px;
     }
@@ -586,6 +612,46 @@ body.character-view .score-screen { display:none; }
     }
 }
 
+
+.selected-character .char-icon{display:none !important}
+.selected-character .char-name{flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selected-character .char-count{margin-left:auto;flex:0 0 auto}
+.toolbar-actions{display:flex;gap:8px}
+.screenshot-btn{color:var(--accent2)}
+.record-overlay{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:10px;background:rgba(2,5,8,.86);backdrop-filter:blur(10px)}
+.record-overlay.open{display:flex}
+.record-dialog{width:min(1180px,100%);max-height:94vh;overflow:auto;background:linear-gradient(145deg,#101a23,#070c11);border:1px solid #526773;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.record-dialog-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
+.record-dialog-title{font-size:21px;letter-spacing:.14em}
+.record-close{width:38px;height:38px;border:1px solid #526773;background:#0a1117;color:var(--text);font-size:22px;cursor:pointer}
+.record-preview-wrap{padding:12px}
+.record-preview{background:#070c11;border:1px solid #344552;padding:10px}
+.record-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.record-boss{border:1px solid #526773;background:linear-gradient(145deg,#131f28,#080d12)}
+.record-boss-head{padding:10px;border-bottom:1px solid #415460}
+.record-boss-no{color:var(--accent);font-size:9px;letter-spacing:.2em}
+.record-boss-name{margin-top:4px;font-size:17px}
+.record-stage{padding:8px 9px;border-bottom:1px solid #263842}
+.record-stage:last-child{border-bottom:0}
+.record-stage-top{display:grid;grid-template-columns:60px 1fr 1fr;gap:6px;align-items:center;font-size:11px}
+.record-time,.record-score{text-align:right;color:var(--accent2);font-variant-numeric:tabular-nums}
+.record-score{color:var(--accent)}
+.record-chars{margin-top:6px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.record-char{padding:5px 6px;border:1px solid #344954;background:#0a1117;color:#cbd7dc;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.record-char.empty{color:#52636e}
+.record-footer{margin-top:10px;padding:10px 12px;border:1px solid var(--accent);display:flex;justify-content:space-between;align-items:center;background:rgba(126,231,229,.05)}
+.record-footer-label{color:var(--muted);font-size:10px;letter-spacing:.15em}
+.record-footer-value{color:var(--accent2);font-size:22px;font-weight:600}
+.record-dialog-actions{display:flex;justify-content:flex-end;gap:8px;padding:11px 14px 14px;border-top:1px solid var(--line)}
+@media(max-width:700px){
+ .toolbar-actions{width:100%;flex-direction:column}
+ .toolbar-actions .toggle-btn{width:100%}
+ .record-summary{grid-template-columns:1fr}
+ .record-overlay{align-items:flex-start}
+ .record-dialog-actions{flex-direction:column}
+ .record-dialog-actions .toggle-btn{width:100%}
+}
+
 </style>
 </head>
 
@@ -599,9 +665,10 @@ body.character-view .score-screen { display:none; }
 
 
 <div class="toolbar">
-    <button type="button" class="toggle-btn" id="viewToggle" onclick="toggleView()">
-        キャラクター選択画面へ
-    </button>
+    <div class="toolbar-actions">
+        <button type="button" class="toggle-btn" id="viewToggle" onclick="toggleView()">キャラクター選択画面へ</button>
+        <button type="button" class="toggle-btn screenshot-btn" onclick="openRecordPreview()">記録スクショ</button>
+    </div>
 </div>
 
 <!-- スコア画面 -->
@@ -634,6 +701,26 @@ body.character-view .score-screen { display:none; }
         同じキャラクターを選択した欄には「現在の使用回数 / 3」が表示されます。
     </div>
 </section>
+
+<div class="record-overlay" id="recordOverlay" aria-hidden="true">
+    <div class="record-dialog">
+        <div class="record-dialog-head">
+            <div>
+                <div class="eyebrow">PAIN CAGE / RECORD SNAPSHOT</div>
+                <div class="record-dialog-title">幻痛の檻　記録</div>
+            </div>
+            <button type="button" class="record-close" onclick="closeRecordPreview()">×</button>
+        </div>
+        <div class="record-preview-wrap">
+            <div id="recordPreview" class="record-preview"></div>
+        </div>
+        <div class="record-dialog-actions">
+            <button type="button" class="toggle-btn" onclick="downloadRecordImage()">PNG画像として保存</button>
+            <button type="button" class="toggle-btn" onclick="closeRecordPreview()">閉じる</button>
+        </div>
+    </div>
+</div>
+
 </div>
 <script>
 /*
@@ -727,7 +814,22 @@ const characters = [
     ["char_081","リーフ〖闇蝕〗"],
     ["char_082","ルシア〖紅蓮〗"]
 ];
-
+const bosses = [
+"輝ける行進者",
+"皇帝",
+"スケッチ",
+"シュトロール",
+"コレドール",
+"モンツアノ夫人",
+"ヴェロニカ",
+"グウィンプレン",
+"流星パワード",
+"エビアティス",
+"セン",
+"ワーデン",
+"モノリア",
+"偽・折翼の鳥"
+];
 const stages = ["騎士","混沌","地獄"];
 const bossCount = 3;
 const stageCount = 3;
@@ -755,14 +857,28 @@ function buildScoreUI(){
                     <input class="time-input" type="number" min="0" step="1"
                         placeholder="秒数" id="${prefix}_time" oninput="calculateAll()">
                 </td>
-                <td class="score" id="${prefix}_score">0</td>
+                <td class="score" id="${prefix}_score"></td>
             </tr>`;
         });
 
         card.innerHTML=`
             <div class="boss-head">
                 <div class="boss-number">BOSS 0${b}</div>
-                <div class="boss-name">ボス ${b}</div>
+                <div class="boss-select">
+
+<select
+id="bossSelect${b}"
+onchange="syncBossName(${b})">
+
+${bosses.map(name=>
+
+`<option value="${name}">${name}</option>`
+
+).join("")}
+
+</select>
+
+</div>
             </div>
             <table class="score-table">
                 <thead><tr><th>STAGE</th><th>TIME / SEC</th><th>SCORE</th></tr></thead>
@@ -804,7 +920,25 @@ function buildCharacterUI(){
         card.innerHTML=`
             <div class="boss-head">
                 <div class="boss-number">BOSS 0${b}</div>
-                <div class="boss-name">ボス ${b}</div>
+                <div class="boss-select">
+
+<select
+
+id="bossSelectCharacter${b}"
+
+onchange="syncBossName(${b},true)"
+
+>
+
+${bosses.map(name=>
+
+`<option value="${name}">${name}</option>`
+
+).join("")}
+
+</select>
+
+</div>
             </div>
             <table class="score-table">
                 <thead><tr><th>STAGE</th></tr></thead>
@@ -825,7 +959,6 @@ function makeCharacterSlot(prefix,index){
             ${options}
         </select>
         <div class="selected-character" id="${prefix}_char${index}_view">
-            <div class="char-icon">—</div>
             <div class="char-name">未選択</div>
             <div class="char-count">0 / 3</div>
         </div>
@@ -903,33 +1036,35 @@ function updateCharacterUsage(){
 
     document.querySelectorAll(".character-slot select").forEach(select=>{
         const view=document.getElementById(select.id+"_view");
-        const icon=view.querySelector(".char-icon");
         const name=view.querySelector(".char-name");
         const count=view.querySelector(".char-count");
         const data=getCharacter(select.value);
 
         if(!data){
-            icon.textContent="—";
             name.textContent="未選択";
             count.textContent="0 / 3";
         }else{
-            icon.textContent=initials(data[1]);
             name.textContent=data[1];
             count.textContent=`${counts[select.value]} / 3`;
         }
 
-        /* 現在の使用数が3回のキャラは、未選択の他欄では選べないようにする */
         select.querySelectorAll("option").forEach(option=>{
-            if(!option.value){ option.disabled=false; return; }
-            const currentSelected = option.value===select.value;
-            option.disabled = !currentSelected && (counts[option.value]||0)>=3;
+            if(!option.value){
+                option.disabled=false;
+                return;
+            }
+            const currentSelected=option.value===select.value;
+            option.disabled=!currentSelected && (counts[option.value]||0)>=3;
         });
     });
 
     const list=document.getElementById("usageList");
     list.innerHTML="";
 
-    const used=Object.keys(counts).sort((a,b)=>getCharacter(a)[1].localeCompare(getCharacter(b)[1],"ja"));
+    const used=Object.keys(counts).sort(
+        (a,b)=>getCharacter(a)[1].localeCompare(getCharacter(b)[1],"ja")
+    );
+
     if(!used.length){
         list.innerHTML='<span class="usage-item">キャラクターを選択すると使用回数が表示されます</span>';
         return;
@@ -956,17 +1091,256 @@ function characterChanged(select){
     updateCharacterUsage();
 }
 
-function toggleCharacters(){
-    const hidden = document.body.classList.toggle("characters-hidden");
-    const button = document.getElementById("characterToggle");
+function getSelectedBossName(index){
+    const select=document.getElementById(`bossSelect${index}`);
+    return select ? select.value : "ボス未選択";
+}
 
-    if(hidden){
-        button.textContent = "キャラクター選択を表示";
-        button.setAttribute("aria-expanded","false");
-    }else{
-        button.textContent = "キャラクター選択を非表示";
-        button.setAttribute("aria-expanded","true");
+function escapeHtml(value){
+    return String(value)
+        .replace(/&/g,"&amp;")
+        .replace(/</g,"&lt;")
+        .replace(/>/g,"&gt;")
+        .replace(/"/g,"&quot;")
+        .replace(/'/g,"&#039;");
+}
+
+function openRecordPreview(){
+    const preview=document.getElementById("recordPreview");
+    let content='<div class="record-summary">';
+    let grandTotal=0;
+
+    for(let b=1;b<=bossCount;b++){
+        let bossTotal=0;
+        content += `
+        <section class="record-boss">
+            <div class="record-boss-head">
+                <div class="record-boss-no">BOSS 0${b}</div>
+                <div class="record-boss-name">${escapeHtml(getSelectedBossName(b))}</div>
+            </div>`;
+
+        for(let s=0;s<stageCount;s++){
+            const key=`b${b}_${s}`;
+            const input=document.getElementById(`${key}_time`);
+            const scoreCell=document.getElementById(`${key}_score`);
+            const raw=input ? input.value.trim() : "";
+            const scoreText=scoreCell ? scoreCell.textContent.trim() : "";
+            const numeric=(raw!=="" && scoreText!=="エラー")
+                ? Number(scoreText.replace(/,/g,""))
+                : 0;
+            bossTotal+=numeric;
+
+            const names=[];
+            for(let i=0;i<teamSize;i++){
+                const select=document.getElementById(`${key}_char${i}`);
+                const data=select ? getCharacter(select.value) : null;
+                names.push(data ? data[1] : "");
+            }
+
+            content += `
+            <div class="record-stage">
+                <div class="record-stage-top">
+                    <div>${stages[s]}</div>
+                    <div class="record-time">${raw ? escapeHtml(raw+" 秒") : "—"}</div>
+                    <div class="record-score">${raw ? escapeHtml(scoreText || "—") : "—"}</div>
+                </div>
+                <div class="record-chars">
+                    ${names.map(name=>`<div class="record-char${name?"":" empty"}">${name?escapeHtml(name):"未選択"}</div>`).join("")}
+                </div>
+            </div>`;
+        }
+
+        content += "</section>";
+        grandTotal+=bossTotal;
     }
+
+    content += `</div>
+    <div class="record-footer">
+        <div class="record-footer-label">TOTAL SCORE</div>
+        <div class="record-footer-value">${grandTotal.toLocaleString()}</div>
+    </div>`;
+
+    preview.innerHTML=content;
+
+    const overlay=document.getElementById("recordOverlay");
+    overlay.classList.add("open");
+    overlay.setAttribute("aria-hidden","false");
+}
+
+function closeRecordPreview(){
+    const overlay=document.getElementById("recordOverlay");
+    overlay.classList.remove("open");
+    overlay.setAttribute("aria-hidden","true");
+}
+
+document.addEventListener("click",function(e){
+    if(e.target===document.getElementById("recordOverlay")){
+        closeRecordPreview();
+    }
+});
+
+function drawRoundedRect(ctx,x,y,w,h,r,fill,stroke){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+    ctx.fillStyle=fill;
+    ctx.fill();
+    ctx.strokeStyle=stroke;
+    ctx.lineWidth=1;
+    ctx.stroke();
+}
+
+function wrapCanvasText(ctx,text,x,y,maxWidth,lineHeight,maxLines){
+    let line="",lines=[];
+    for(const ch of String(text)){
+        const test=line+ch;
+        if(ctx.measureText(test).width>maxWidth && line){
+            lines.push(line);
+            line=ch;
+            if(lines.length>=maxLines-1) break;
+        }else line=test;
+    }
+    if(line && lines.length<maxLines) lines.push(line);
+    lines.forEach((v,i)=>ctx.fillText(v,x,y+i*lineHeight));
+}
+
+function downloadRecordImage(){
+    const canvas=document.createElement("canvas");
+    canvas.width=1600;
+    canvas.height=900;
+    const ctx=canvas.getContext("2d");
+
+    const bg=ctx.createLinearGradient(0,0,1600,900);
+    bg.addColorStop(0,"#05080c");
+    bg.addColorStop(.5,"#0a1016");
+    bg.addColorStop(1,"#070b10");
+    ctx.fillStyle=bg;
+    ctx.fillRect(0,0,1600,900);
+
+    ctx.strokeStyle="#7ee7e5";
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.moveTo(45,50);
+    ctx.lineTo(45,145);
+    ctx.stroke();
+
+    ctx.fillStyle="#7ee7e5";
+    ctx.font="700 18px sans-serif";
+    ctx.fillText("PUNISHING : GRAY RAVEN / PAIN CAGE",65,60);
+
+    ctx.fillStyle="#e8eef2";
+    ctx.font="600 36px sans-serif";
+    ctx.fillText("幻痛の檻　記録",65,107);
+
+    const gap=22;
+    const cardY=175;
+    const cardW=(1510-gap*2)/3;
+    const cardH=610;
+    let grand=0;
+
+    for(let b=1;b<=bossCount;b++){
+        const x=45+(cardW+gap)*(b-1);
+        drawRoundedRect(ctx,x,cardY,cardW,cardH,8,"#0d141c","#526773");
+
+        ctx.fillStyle="#7ee7e5";
+        ctx.font="700 13px sans-serif";
+        ctx.fillText(`BOSS 0${b}`,x+20,cardY+32);
+
+        ctx.fillStyle="#e8eef2";
+        ctx.font="600 24px sans-serif";
+        ctx.fillText(getSelectedBossName(b),x+20,cardY+65);
+
+        ctx.strokeStyle="#344552";
+        ctx.beginPath();
+        ctx.moveTo(x+15,cardY+82);
+        ctx.lineTo(x+cardW-15,cardY+82);
+        ctx.stroke();
+
+        let bossTotal=0;
+
+        for(let s=0;s<stageCount;s++){
+            const y=cardY+100+s*165;
+            const key=`b${b}_${s}`;
+            const input=document.getElementById(`${key}_time`);
+            const scoreCell=document.getElementById(`${key}_score`);
+
+            const raw=input ? input.value.trim() : "";
+            const scoreText=scoreCell ? scoreCell.textContent.trim() : "";
+            const numeric=(raw!=="" && scoreText!=="エラー")
+                ? Number(scoreText.replace(/,/g,""))
+                : 0;
+            bossTotal+=numeric;
+
+            ctx.fillStyle="#e8eef2";
+            ctx.font="700 17px sans-serif";
+            ctx.fillText(stages[s],x+20,y+22);
+
+            ctx.fillStyle="#d5fbff";
+            ctx.font="600 15px sans-serif";
+            ctx.textAlign="right";
+            ctx.fillText(raw ? raw+" 秒" : "—",x+cardW-20,y+22);
+
+            ctx.fillStyle=scoreText==="エラー" ? "#ff7b86" : "#7ee7e5";
+            ctx.fillText(raw ? (scoreText||"—") : "—",x+cardW-20,y+48);
+            ctx.textAlign="left";
+
+            for(let i=0;i<teamSize;i++){
+                const select=document.getElementById(`${key}_char${i}`);
+                const data=select ? getCharacter(select.value) : null;
+                const name=data ? data[1] : "未選択";
+                const boxGap=6;
+                const boxW=(cardW-40-boxGap*2)/3;
+                const bx=x+20+i*(boxW+boxGap);
+
+                drawRoundedRect(ctx,bx,y+64,boxW,58,4,"#080f15","#344954");
+                ctx.fillStyle=name==="未選択" ? "#52636e" : "#cbd7dc";
+                ctx.font="500 11px sans-serif";
+                wrapCanvasText(ctx,name,bx+7,y+82,boxW-14,15,2);
+            }
+
+            ctx.strokeStyle="#263842";
+            ctx.beginPath();
+            ctx.moveTo(x+15,y+137);
+            ctx.lineTo(x+cardW-15,y+137);
+            ctx.stroke();
+        }
+
+        ctx.fillStyle="#8495a2";
+        ctx.font="500 11px sans-serif";
+        ctx.fillText("BOSS TOTAL",x+20,cardY+586);
+
+        ctx.fillStyle="#d5fbff";
+        ctx.font="700 23px sans-serif";
+        ctx.textAlign="right";
+        ctx.fillText(bossTotal.toLocaleString(),x+cardW-20,cardY+586);
+        ctx.textAlign="left";
+
+        grand+=bossTotal;
+    }
+
+    drawRoundedRect(ctx,45,810,1510,58,6,"#0f1b22","#7ee7e5");
+
+    ctx.fillStyle="#8495a2";
+    ctx.font="600 13px sans-serif";
+    ctx.fillText("TOTAL SCORE",65,846);
+
+    ctx.fillStyle="#d5fbff";
+    ctx.font="700 28px sans-serif";
+    ctx.textAlign="right";
+    ctx.fillText(grand.toLocaleString(),1530,849);
+    ctx.textAlign="left";
+
+    const link=document.createElement("a");
+    const d=new Date();
+    const stamp=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}_${String(d.getHours()).padStart(2,"0")}${String(d.getMinutes()).padStart(2,"0")}`;
+
+    link.download=`pain-cage-record-${stamp}.png`;
+    link.href=canvas.toDataURL("image/png");
+    link.click();
 }
 
 function toggleView(){
@@ -988,6 +1362,32 @@ calculateAll();
 document.body.classList.add("score-view");
 document.body.classList.remove("character-view");
 document.getElementById("viewToggle").textContent = "キャラクター選択画面へ";
+function syncBossName(index, fromCharacter=false){
+
+    const scoreSelect=document.getElementById(
+
+        "bossSelect"+index
+
+    );
+
+    const characterSelect=document.getElementById(
+
+        "bossSelectCharacter"+index
+
+    );
+
+    if(fromCharacter){
+
+        scoreSelect.value=characterSelect.value;
+
+    }else{
+
+        characterSelect.value=scoreSelect.value;
+
+    }
+
+}
 </script>
 </body>
 </html>
+    
